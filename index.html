@@ -4703,6 +4703,9 @@ function buildHistoryBlock(v, e, asRow){
   } else if(t.state === 'capped'){
     verdict.style.color = 'var(--amber)';
     verdict.textContent = 'Machine maxed at ' + (v.cap || e.cap) + ' — nothing left to add.';
+  } else if(t.below){
+    verdict.style.color = 'var(--amber)';
+    verdict.textContent = 'Last time was lighter than the target — it stays at ' + t.weightStr + '.';
   } else if(ends && t.last && t.last.reps >= ends.top){
     verdict.style.color = 'var(--amber)';
     verdict.textContent = 'Reps are there on ' + t.last.sets + ' of ' + v.sets + ' sets.';
@@ -4867,53 +4870,70 @@ function loadStep(p){
   if(/\/hand/.test(p.suffix)) return 2;
   return p.unit === 'lb' ? 5 : 2.5;
 }
+/* The target is a ladder, not a reading of last week. It is built by walking
+   every session in order: one that earns the jump (every prescribed set at the
+   top of the range, at or above the target) moves it up; one done heavier than
+   the target is taken as the new rung; and one that falls short, whether a
+   missed set, missed reps or a lighter weight on a bad day, leaves it exactly
+   where it was. Reading only the last session let a single off day drag the
+   next week's weight down, so the plan wobbled with how you felt rather than
+   climbing with what you had earned.
+
+   Outside a double-progression phase (the return ramp, rest) there is no
+   ladder to protect, so the target follows what was lifted, as it always did.
+   A change of unit restarts the ladder in the new unit. */
+function nextRung(value, p){
+  var step = loadStep(p);
+  var n = Math.ceil(((value * 1.025) - 1e-9) / step) * step;
+  return n <= value ? value + step : n;
+}
 function workingTarget(e, before){
   var base = parseWeight(e.weight);
   var out = {state:'none', weightStr:null, aim:null, last:null};
   var ends = repRangeEnds(e.reps);
-  var last = lastLoggedSession(e, before);
+  var is = liftMatcher(e);
+  var rows = liftLog.filter(function(r){ return is(r) && (!before || r.date < before); })
+                    .sort(function(a,b){ return a.date.localeCompare(b.date); });
   /* "calibrate" means the FIRST session sets the starting point — so once there
      is one, the log is the number. Returning early on a null plan weight meant
      the seven exercises the plan never costed said "calibrate" forever, however
      many sessions went in against them. */
-  if(!base && !last) return out;
+  if(!base && !rows.length) return out;
   if(base){ out.weightStr = e.weight; out.state = 'plan'; }
-  if(!last) return out;
+  if(!rows.length) return out;
+  var last = rows[rows.length-1];
   out.last = last;
-  /* Work in the unit it was logged in, so a pound machine never gets a kilo
-     target. "/hand" survives because it still qualifies the number; a note
-     like "to start" does not, once there is a real session to work from. */
-  var unit = liftUnitOf(last);
-  var p = {prefix:'', value:last.weight, unit:unit,
-           suffix: (base && /\/hand/.test(base.suffix)) ? '/hand' : ''};
-  out.weightStr = formatWeight(p, last.weight);
-  out.state = 'hold';
-  /* No rep range is no ladder — hold what was lifted and leave it there. */
-  if(!ends) return out;
-  if(!(last.reps >= ends.top && last.sets >= e.sets)) return out;
-  /* The load only climbs in a phase that runs the rule. Through the return
-     ramp it is the phase percentage that sets the weight, so the working
-     number holds where the last session left it. */
-  var ph = currentPhase();
-  if(!ph || ph.rule !== 'double-progression') return out;
-
-  var step = loadStep(p);
-  var next = Math.ceil(((last.weight * 1.025) - 1e-9) / step) * step;
-  if(next <= last.weight) next = last.weight + step;
+  /* "/hand" survives because it still qualifies the number; a note like "to
+     start" does not, once there is a real session to work from. */
+  var suffix = (base && /\/hand/.test(base.suffix)) ? '/hand' : '';
   var cap = e.cap ? parseWeight(e.cap) : null;
-  if(cap){
-    var capVal = cap.unit === unit ? cap.value : convertLift(cap.value, cap.unit, unit);
-    if(next > capVal){
-      out.state = 'capped';
-      out.weightStr = formatWeight(p, Math.min(last.weight, capVal));
-      return out;
+  var tgt = null, unit = null, state = 'hold', from = null;
+  rows.forEach(function(r){
+    var ru = liftUnitOf(r);
+    var ph = currentPhase(r.date);
+    var ladder = !!ph && ph.rule === 'double-progression';
+    state = 'hold'; from = null;
+    if(tgt === null || ru !== unit || !ladder || r.weight > tgt){ tgt = r.weight; unit = ru; }
+    if(!ladder || !ends || r.weight < tgt) return;      /* short of the rung: it stands */
+    if(!(r.reps >= ends.top && r.sets >= e.sets)) return;
+    var p = {prefix:'', value:tgt, unit:unit, suffix:suffix};
+    var next = nextRung(tgt, p);
+    if(cap){
+      var capVal = cap.unit === unit ? cap.value : convertLift(cap.value, cap.unit, unit);
+      if(next > capVal){ state = 'capped'; tgt = Math.min(tgt, capVal); return; }
     }
+    from = tgt; tgt = next; state = 'progressed';
+  });
+  var pw = {prefix:'', value:tgt, unit:unit, suffix:suffix};
+  out.weightStr = formatWeight(pw, tgt);
+  out.state = state;
+  /* The last session came in under the target, so say it was held, not lost. */
+  if(last.weight < tgt && liftUnitOf(last) === unit && state === 'hold') out.below = true;
+  if(state === 'progressed'){
+    out.from = formatWeight(pw, from);
+    out.aim = ends.bottom;
+    out.jumpPct = Math.round((tgt/from - 1) * 1000) / 10;
   }
-  out.state = 'progressed';
-  out.from = formatWeight(p, last.weight);
-  out.weightStr = formatWeight(p, next);
-  out.aim = ends.bottom;
-  out.jumpPct = Math.round((next/last.weight - 1) * 1000) / 10;
   return out;
 }
 
@@ -4930,9 +4950,7 @@ function progressTarget(e){
   var base = parseWeight(t.weightStr);
   if(!base) return out;                            /* nothing calibrated yet */
   var p = {prefix:'', value:base.value, unit:base.unit, suffix:base.suffix};
-  var step = loadStep(p);
-  var n = Math.ceil(((base.value * 1.025) - 1e-9) / step) * step;
-  if(n <= base.value) n = base.value + step;
+  var n = nextRung(base.value, p);
   var cap = e.cap ? parseWeight(e.cap) : null;
   if(cap){
     var capVal = cap.unit === base.unit ? cap.value : convertLift(cap.value, cap.unit, base.unit);

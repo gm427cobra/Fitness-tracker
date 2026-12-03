@@ -1281,7 +1281,7 @@ steps | 8400"></textarea>
    head are widely ignored for the document itself, so instead the running page
    asks the server what the current build is and reloads past the cache when it
    has fallen behind. Bump BUILD on every deploy. */
-var BUILD = '2026-12-01-2';
+var BUILD = '2026-12-03-1';
 
 function applyUpdate(){
   var base = location.origin + location.pathname;
@@ -1449,7 +1449,7 @@ var DEFAULT_PLAN = {
            "note": "88kg on the scale with creatine on board, which is nearer 87kg of you without it. If the strength log has held through the cut, that is the whole job done."}
       ]
   },
-  planVersion: '2026-12-01-hamstring-and-curl-sets',
+  planVersion: '2026-12-03-week-shifted-again',
   /* The first day the new program applies. Anything before it is training that
      already happened and must be taken from the stored plan, not from here. */
   programChangeover: '2026-09-09',
@@ -1579,8 +1579,11 @@ var DEFAULT_PLAN = {
        on is as normal. Just this week. */
     ['restFull','lowerA2','upperA2','lowerB','upperB2','cardioRun','restFull'],
     /* 30 Nov – 6 Dec. The same again: Lower A and Upper A slide to Tuesday and
-       Wednesday, and Wednesday's jog gives way. Just this week. */
-    ['restFull','lowerA2','upperA2','lowerB','upperB2s','cardioRun','restFull'],
+       Wednesday, and Wednesday's jog gives way. Then Wednesday was missed too,
+       so from Thursday everything goes back one more day: Upper A Thursday,
+       Lower B Friday, and Upper B on Saturday with the run kept alongside it.
+       Just this week. */
+    ['restFull','lowerA2','restFull','upperA2','lowerB','upperB2sRun','restFull'],
     ['lowerA2','upperA2','cardioJog','lowerB','upperB2','cardioRun','restFull'],
     ['lowerA2','upperA2','cardioJog','lowerB','upperB2s','cardioRun','restFull'],
     /* 21–27 Dec. The week off starts on Boxing Day. */
@@ -2425,6 +2428,12 @@ var DEFAULT_PLAN = {
             alts:(e.alts||[]).map(function(a){ var b = JSON.parse(JSON.stringify(a)); b.reps = '10–12/side'; b.rest = '60s'; return b; })};
   });
   DEFAULT_PLAN.templates.upperB2s = t;
+  /* Sat 5 Dec: Friday's session pushed a day onto the run day. A day holds one
+     session, and a run is only ever ticked rather than logged, so the run rides
+     along in the title rather than taking the day from the lifting. */
+  var r = JSON.parse(JSON.stringify(t));
+  r.label = 'Upper B (single-arm row week) · plus the 5km run if you feel up to it';
+  DEFAULT_PLAN.templates.upperB2sRun = r;
 })();
 var PLAN = DEFAULT_PLAN;
 

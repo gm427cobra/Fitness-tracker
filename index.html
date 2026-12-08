@@ -1281,7 +1281,7 @@ steps | 8400"></textarea>
    head are widely ignored for the document itself, so instead the running page
    asks the server what the current build is and reloads past the cache when it
    has fallen behind. Bump BUILD on every deploy. */
-var BUILD = '2026-12-03-1';
+var BUILD = '2026-12-08-1';
 
 function applyUpdate(){
   var base = location.origin + location.pathname;
@@ -1449,7 +1449,7 @@ var DEFAULT_PLAN = {
            "note": "88kg on the scale with creatine on board, which is nearer 87kg of you without it. If the strength log has held through the cut, that is the whole job done."}
       ]
   },
-  planVersion: '2026-12-03-week-shifted-again',
+  planVersion: '2026-12-08-week-shifted-a-day',
   /* The first day the new program applies. Anything before it is training that
      already happened and must be taken from the stored plan, not from here. */
   programChangeover: '2026-09-09',
@@ -1584,7 +1584,10 @@ var DEFAULT_PLAN = {
        Lower B Friday, and Upper B on Saturday with the run kept alongside it.
        Just this week. */
     ['restFull','lowerA2','restFull','upperA2','lowerB','upperB2sRun','restFull'],
-    ['lowerA2','upperA2','cardioJog','lowerB','upperB2','cardioRun','restFull'],
+    /* 7–13 Dec. Monday missed, so Lower A and Upper A slide to Tuesday and
+       Wednesday — the same move the "push the week back a day" button makes,
+       Wednesday's jog kept as an option in the session title. */
+    ['restFull','lowerA2','upperA2+cardioJog','lowerB','upperB2','cardioRun','restFull'],
     ['lowerA2','upperA2','cardioJog','lowerB','upperB2s','cardioRun','restFull'],
     /* 21–27 Dec. The week off starts on Boxing Day. */
     ['lowerA2','upperA2','cardioJog','lowerB','upperB2','xmasBreak','xmasBreak'],
@@ -2434,6 +2437,7 @@ var DEFAULT_PLAN = {
   var r = JSON.parse(JSON.stringify(t));
   r.label = 'Upper B (single-arm row week) · plus the 5km run if you feel up to it';
   DEFAULT_PLAN.templates.upperB2sRun = r;
+  liftWithCardio(DEFAULT_PLAN.templates, 'upperA2', 'cardioJog');
 })();
 var PLAN = DEFAULT_PLAN;
 
@@ -5537,6 +5541,127 @@ function renderToday(){
   renderTodayPlanCards(fs);
   document.getElementById('todayWorkoutMark').innerHTML = dayMarkHtml('workout', ks);
 }
+/* ================= PUSH THE WEEK BACK A DAY =================
+   For a missed session. The missed day becomes a rest day and the lifting
+   sessions after it each move one day later, until one lands on a day that
+   was not lifting: a rest day takes it, and a cardio day takes it with the
+   cardio kept as an option in the title ("plus the 3km jog if you feel up to
+   it") — a run is only ever ticked, never logged, so nothing is lost. It never
+   crosses into next week or into a planned break: a lift with nowhere left to
+   go drops off, and the confirm says so first.
+
+   The new row is written into the plan and also kept in weekOverrides with the
+   row it replaced, which is what Undo puts back and what lets a later program
+   update re-apply your shifts instead of quietly undoing them. */
+function isLiftTpl(tpls, k){ var t = tpls && tpls[k]; return !!(t && t.ex && t.ex.length); }
+function isCardioTpl(tpls, k){ var t = tpls && tpls[k]; return !!(t && t.cardio && !(t.ex && t.ex.length)); }
+function restKeyOf(tpls){
+  if(tpls.restFull) return 'restFull';
+  for(var k in tpls){ if(tpls[k] && tpls[k].rest) return k; }
+  return null;
+}
+/* "upperA2+cardioJog": the lifting session, with the cardio in its title. */
+function liftWithCardio(tpls, liftKey, cardioKey){
+  var key = liftKey + '+' + cardioKey;
+  if(tpls[key]) return key;
+  var lt = tpls[liftKey], ct = tpls[cardioKey];
+  if(!lt || !ct || !ct.cardio) return liftKey;
+  var t = JSON.parse(JSON.stringify(lt));
+  t.label = lt.label + ' · plus the ' + (ct.cardio.dist ? ct.cardio.dist + ' ' : '') +
+            String(ct.cardio.name || 'cardio').toLowerCase() + ' if you feel up to it';
+  tpls[key] = t;
+  return key;
+}
+function shiftWeekRow(row, from, tpls){
+  var r = row.slice(), rest = restKeyOf(tpls);
+  var carry = r[from], dropped = null;
+  r[from] = rest;
+  for(var i = from + 1; i < 7; i++){
+    var cur = r[i];
+    if(isLiftTpl(tpls, cur)){ r[i] = carry; carry = cur; continue; }
+    /* A planned break, an operation or recovery day is not a free day: the
+       session stops short of it and drops, rather than landing in it. */
+    if(cur !== rest && !isCardioTpl(tpls, cur)) break;
+    r[i] = isCardioTpl(tpls, cur) ? liftWithCardio(tpls, carry, cur) : carry;
+    carry = null;
+    break;
+  }
+  if(carry) dropped = carry;
+  return {row: r, dropped: dropped};
+}
+/* The days this can start from: today, or yesterday if it was this week. Only
+   a lifting day with nothing logged against it — a session that went ahead is
+   not a session that was missed. */
+function shiftCandidates(){
+  var out = [], t = todayStr(), idx = dayIndexFromDate(t);
+  [[idx - 1, 'Missed yesterday'], [idx, 'Can’t train today']].forEach(function(c){
+    var i = c[0];
+    if(i < 0 || Math.floor(i/7) !== Math.floor(idx/7)) return;
+    var k = templateForIndex(i);
+    if(!isLiftTpl(PLAN.templates, k)) return;
+    var ds = addDays(PLAN.programStart, i);
+    if(liftLog.some(function(e){ return e.date === ds; })) return;
+    out.push({idx: i, date: ds, label: c[1], key: k});
+  });
+  return out;
+}
+async function shiftWeekFrom(i){
+  var w = Math.floor(i/7), d = i % 7;
+  var row = PLAN.weekPlan[w];
+  if(!row || !restKeyOf(PLAN.templates)) return;
+  var tpls = JSON.parse(JSON.stringify(PLAN.templates));
+  var res = shiftWeekRow(row, d, tpls);
+  var names = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  var lines = res.row.map(function(k, j){
+    if(j < d) return null;
+    return names[j] + ': ' + ((tpls[k] && tpls[k].label) || k) + (k !== row[j] ? '' : '  (unchanged)');
+  }).filter(Boolean);
+  var msg = 'Push this week back a day from ' + fmtDate(addDays(PLAN.programStart, i)) + '?\n\n' +
+            lines.join('\n') +
+            (res.dropped ? '\n\n' + ((tpls[res.dropped] && tpls[res.dropped].label) || res.dropped) +
+                           ' has no free day left this week and is dropped.' : '') +
+            '\n\nJust this week. Undo is on the Today screen.';
+  if(!confirm(msg)) return;
+  if(!PLAN.weekOverrides) PLAN.weekOverrides = {};
+  var prevEntry = PLAN.weekOverrides[w];
+  PLAN.weekOverrides[w] = {row: res.row.slice(),
+                           prev: prevEntry ? prevEntry.prev : row.slice(),
+                           undo: row.slice(), at: todayStr()};
+  PLAN.templates = tpls;
+  PLAN.weekPlan[w] = res.row.slice();
+  await savePlan(PLAN);
+  renderToday(); renderPlan(); refreshProgress();
+  toast('Week pushed back a day');
+}
+/* Undo the last push this week — one step back, so two pushes take two taps. */
+async function undoWeekShift(w){
+  var o = PLAN.weekOverrides && PLAN.weekOverrides[w];
+  if(!o) return;
+  PLAN.weekPlan[w] = o.undo.slice();
+  if(JSON.stringify(o.undo) === JSON.stringify(o.prev)) delete PLAN.weekOverrides[w];
+  else PLAN.weekOverrides[w] = {row: o.undo.slice(), prev: o.prev, undo: o.prev.slice(), at: o.at};
+  await savePlan(PLAN);
+  renderToday(); renderPlan(); refreshProgress();
+  toast('Shift undone');
+}
+function shiftBlockHtml(){
+  var idx = dayIndexFromDate(todayStr());
+  if(idx < 0 || idx >= PLAN.totalProgramDays) return '';
+  var w = Math.floor(idx/7);
+  var cands = shiftCandidates();
+  var o = PLAN.weekOverrides && PLAN.weekOverrides[w];
+  if(!cands.length && !o) return '';
+  var h = '<div class="block-h"><span class="t">Missed a session?</span></div>' +
+          '<p class="chart-tip" style="margin:0 0 8px">Moves the rest of this week’s lifting back one day. ' +
+          'The missed day becomes rest; a run or jog it lands on stays as an option.</p>';
+  cands.forEach(function(c){
+    h += '<button class="btn ghost full" style="margin-bottom:8px" onclick="shiftWeekFrom(' + c.idx + ')">' +
+         c.label + ' — push the week back a day</button>';
+  });
+  if(o) h += '<button class="btn ghost full" style="margin-bottom:8px" onclick="undoWeekShift(' + w + ')">' +
+             'Undo the last shift this week</button>';
+  return '<div style="margin-top:12px">' + h + '</div>';
+}
 function renderTodayPlanCards(fs){
   var t = todayStr();
   var idx = dayIndexFromDate(t);
@@ -5560,6 +5685,10 @@ function renderTodayPlanCards(fs){
     /* Which progression rule is running today, before the exercises it governs. */
     card.innerHTML += phaseStripHtml(t);
     renderExerciseBlock(tpl, card, true, tkey);
+  }
+  if(tkey !== null){
+    var sb = shiftBlockHtml();
+    if(sb) card.insertAdjacentHTML('beforeend', sb);
   }
 
   var dcard = document.getElementById('todayDietCard');
@@ -5631,6 +5760,14 @@ function mergeProgramForward(stored, incoming){
     var w = Math.floor(i/7), d = i%7;
     if(!stored.weekPlan[w] || !out.weekPlan[w]) continue;
     if(stored.weekPlan[w][d]) out.weekPlan[w][d] = stored.weekPlan[w][d];
+  }
+  /* Weeks you pushed back yourself stay pushed: the update re-applies them
+     rather than putting the program's own week back over the top. */
+  if(stored.weekOverrides){
+    out.weekOverrides = JSON.parse(JSON.stringify(stored.weekOverrides));
+    Object.keys(out.weekOverrides).forEach(function(w){
+      if(out.weekPlan[w]) out.weekPlan[w] = out.weekOverrides[w].row.slice();
+    });
   }
   /* Preserved days point at the old templates, so carry across any the new
      program does not define — otherwise those day cards render empty. */

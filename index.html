@@ -1281,7 +1281,7 @@ steps | 8400"></textarea>
    head are widely ignored for the document itself, so instead the running page
    asks the server what the current build is and reloads past the cache when it
    has fallen behind. Bump BUILD on every deploy. */
-var BUILD = '2026-12-09-1';
+var BUILD = '2026-12-09-2';
 
 function applyUpdate(){
   var base = location.origin + location.pathname;
@@ -2265,8 +2265,7 @@ var DEFAULT_PLAN = {
        {name:"Lateral Raise", machine:"Dumbbell", sets:3, reps:"15–20", weight:null, rir:"1–2", tempo:"2-1-2", rest:"0s", note:"New 9 Nov, a third side-delt day: legs leave the shoulders fresh, so this is the cheapest place in the week to add width work. Paired with the calf raise — take a pair of dumbbells over to the calf machine, do a set of raises, then a set of calves, then the 60s rest. The fourth calf set goes on its own after the last pair. RIR 1–2 rather than Tuesday’s 0–1, because Tuesday raises again tomorrow. Same movement as Tuesday’s, so it shares Tuesday’s numbers. Side delts are eleven sets a week with this: three here, four Tuesday, four Friday.", alts:[
          {machine:"Cable lateral raise, Adjustable Cable Station (Cybex)", sets:3, reps:"15–20", weight:null, rir:"1–2", tempo:"2-1-2", rest:"0s", note:"If you would rather pair it with the crunch on the cable side of the gym. Friday’s cable raise, so it shares Friday’s numbers."}]},
        {name:"Standing Calf Raise", machine:"GYM 80", sets:4, reps:"15–20", weight:"120lb", unit:"lb", rir:"1–2", tempo:"2-1-2", rest:"60s", note:"Full stretch at the bottom. The stack is marked in lb, so log it in lb — the Log tab switches units for you when you pick this exercise. No converting in your head. The second half of the pair with the lateral raise; the 60s rest comes after it.", alts:[
-         {machine:"Standing Calf Raise, Muscleworks", sets:4, reps:"15–20", weight:null, rir:"1–2", tempo:"2-1-2", rest:"60s", note:"Load is NOT interchangeable with the GYM 80 — recalibrate if you switch."},
-         {machine:"Standing Calf Raise — Savage (plate-loaded)", carry:true, sets:4, reps:"15–20", weight:null, rir:"1–2", tempo:"2-1-2", rest:"60s", note:"Added 9 Dec. Plate-loaded in kg, so its numbers are nothing like the GYM 80’s lb stack — CALIBRATE IT and keep its own history. Pad across the shoulders, balls of the feet on the platform edge, heels right down at the bottom of every rep."}]},
+         {machine:"Standing Calf Raise, Muscleworks", sets:4, reps:"15–20", weight:null, rir:"1–2", tempo:"2-1-2", rest:"60s", note:"Load is NOT interchangeable with the GYM 80 — recalibrate if you switch."}]},
        {name:"Abdominal Crunch", machine:"Cybex Eagle NX", sets:2, reps:"15–20", weight:null, rir:"1–2", tempo:"2-1-2", rest:"60s", note:"Squeeze and hold 1s at the top. Two sets from 9 Nov, down from three: the third set paid for Monday’s lateral raises and keeps the session at 65 minutes. Two hard sets close to failure keep most of what three gave, and the Pallof press and farmer’s hold on Thursday train the trunk too.", alts:[
          {machine:"Abdominal Crunch, plate-loaded", sets:2, reps:"15–20", weight:null, rir:"1–2", tempo:"2-1-2", rest:"60s"}]}
     ]},
@@ -2278,7 +2277,8 @@ var DEFAULT_PLAN = {
          {machine:"Decline Chest Press (shallow), Hammer Strength", sets:3, reps:"6–8", weight:null, perSide:true, rir:"2–3", tempo:"2-0-1", rest:"2–3 min"}]},
        {name:"Chest-Supported Row", machine:"Cybex Eagle NX", sets:3, reps:"8–10", weight:"40kg", rir:"2–3", tempo:"2-1-1", rest:"2 min", note:"Squeeze the shoulder blades. Three sets here and three of the iso-lateral row on Friday, in place of five in one sitting.", alts:[
          {machine:"Iso-Lateral D.Y. Row, Hammer Strength", sets:3, reps:"8–10", weight:null, perSide:true, rir:"2–3", tempo:"2-1-1", rest:"2 min"},
-         {machine:"Iso-Lateral Row, Hammer Strength (silver frame)", sets:3, reps:"8–10", weight:null, perSide:true, rir:"2–3", tempo:"2-1-1", rest:"2 min"}]},
+         {machine:"Iso-Lateral Row, Hammer Strength (silver frame)", sets:3, reps:"8–10", weight:null, perSide:true, rir:"2–3", tempo:"2-1-1", rest:"2 min"},
+         {machine:"Chest-Supported T-Bar Row — Savage (standing, plate-loaded)", carry:true, sets:3, reps:"8–10", weight:null, rir:"2–3", tempo:"2-1-1", rest:"2 min", note:"Added 9 Dec. The same job as the Cybex: chest on the pad, so the lower back is out of it. Stand on the platform, chest to the pad, pull the handles to the bottom of the ribs and squeeze the shoulder blades. Its own numbers — CALIBRATE IT."}]},
        {name:"Incline Press", machine:"Incline Chest Press, Hammer Strength", sets:3, reps:"10–12", weight:null, perSide:true, rir:"2–3", tempo:"2-0-1", rest:"2 min", note:"Only upper-chest-bias machine available. Expect a lower weight than the flat press. No alternate for this angle — if it is busy, swap the whole slot for a second flat-press variant rather than forcing a substitute."},
        {name:"Lat Pulldown", machine:"Plate-loaded, independent handles", sets:3, reps:"10–12", weight:"70kg", perSide:true, rir:"2–3", tempo:"2-1-1", rest:"90s", note:"Elbows lead. Three sets here, with the high row on Friday covering the other vertical-pull angle.", alts:[
          {machine:"Lat Pulldown, Arsenal Strength", sets:3, reps:"10–12", weight:null, perSide:true, rir:"2–3", tempo:"2-1-1", rest:"90s"},
@@ -2635,6 +2635,24 @@ var PLAN_IDENTITY_KEYS = {planVersion:1, plannedBreaks:1};
    the app's — unless the default plan marks one carry:true, which is how a
    machine you are already using but the plan never named reaches a plan that
    was saved before it was added. Matched by machine, so it is added once. */
+/* Machine alternates that reached stored plans and turned out wrong — taken
+   out again by machine name. The Savage machine went in as a calf raise on
+   9 Dec and is a chest-supported row. */
+var WITHDRAWN_ALT_MACHINES = ['Standing Calf Raise — Savage (plate-loaded)'];
+function dropWithdrawnAlternates(plan){
+  if(!plan || !plan.templates) return 0;
+  var n = 0;
+  Object.keys(plan.templates).forEach(function(k){
+    var t = plan.templates[k];
+    (t && t.ex || []).forEach(function(e){
+      if(!e.alts) return;
+      var keep = e.alts.filter(function(a){ return WITHDRAWN_ALT_MACHINES.indexOf(a.machine) === -1; });
+      n += e.alts.length - keep.length;
+      e.alts = keep;
+    });
+  });
+  return n;
+}
 function mergeAlternatesForward(plan){
   if(!plan || !plan.templates || !DEFAULT_PLAN.templates) return 0;
   var added = 0;
@@ -2832,6 +2850,7 @@ function mergeWithDefaults(stored){
     else merged[k]=stored[k];
   }
   for(var k2 in stored){ if(merged[k2]===undefined) merged[k2]=stored[k2]; }
+  if(dropWithdrawnAlternates(merged)) missing = true;
   if(mergeAlternatesForward(merged)) missing = true;
   if(mergeBonusForward(merged)) missing = true;
   if(refreshPickedBonuses(merged)) missing = true;
@@ -6322,13 +6341,51 @@ var SEED_EQUIPMENT = [
    notes:'Precor USA angled leg press, black frame. A plate-loaded sled like the 45° black one, but the sled and seat sit at a slightly different angle, so the same plates do not feel the same — its own number. Horns either side of the platform and a swing-arm safety catch on each side: set them before the first set so a failed rep ends on the catches. Feet higher on the platform for more glutes and hamstrings, lower for more quads.'},
   {name:'Hip Thrust — Nautilus', muscles:'glutes; hamstrings', exercises:'', unit:'kg',
    notes:'Nautilus hip thrust machine. Loads differently from the Gluteator — its own number.'},
-  {name:'Standing Calf Raise — Savage (plate-loaded)', muscles:'calves', exercises:'', unit:'kg',
-   notes:'Savage plate-loaded standing calf raise, black frame. Angled foot platform, a shoulder pad on a carriage that runs up twin guide rods, handles either side and a plate horn at the front. Loaded in kg plates, so not comparable with the GYM 80 lb stack or the Muscleworks — its own number.'},
+  {name:'Chest-Supported T-Bar Row — Savage (standing, plate-loaded)', muscles:'lats; upper back; rear delts; biceps', exercises:'', unit:'kg',
+   notes:'Savage standing chest-supported row, black frame. Feet on the angled platform, chest on the pad at the top; the handles ride a carriage up twin guide rods, with a plate horn at the front. Standing and loaded on one carriage, so not comparable with the Cybex Eagle NX stack or the seated Savage supported row with independent arms — its own number.'},
   {name:'Chest-Supported Row — Savage (plate-loaded)', muscles:'lats; upper back; rear delts; biceps', exercises:'', unit:'kg',
    notes:'Savage plate-loaded supported row, black frame. Chest pad and seat height adjust by pin; two independent arms run on twin guide rods with yellow bottom springs, so each side can work alone. Loads differently from the Cybex Eagle NX stack — its own number.'},
   {name:'Seated Dip — Hammer Strength (plate-loaded)', muscles:'triceps', exercises:'', unit:'kg',
    notes:'Hammer Strength plate-loaded seated dip, grey frame. Sit with your back to the pad and press the handles down to the sides; plates load on horns at the back. A triceps machine: elbows tucked keeps it on the triceps, with a little lower chest and front delt along for the ride. The bottom of a dip stretches the front of the shoulder, so start light and stop short of any pinch. Its own number — not comparable to a cable pushdown.'}
 ];
+/* A machine seeded under the wrong identity: renamed where it already sits in
+   the inventory, once, so it is not left behind beside the right one. Tags and
+   notes are replaced only while they are still the ones it was seeded with. */
+var EQUIP_RENAMES = [
+  {id:'savage-calf-is-a-row', from:'Standing Calf Raise — Savage (plate-loaded)', to:'Chest-Supported T-Bar Row — Savage (standing, plate-loaded)',
+   fromMuscles:'calves', toMuscles:'lats; upper back; rear delts; biceps',
+   fromNotes:'Savage plate-loaded standing calf raise, black frame. Angled foot platform, a shoulder pad on a carriage that runs up twin guide rods, handles either side and a plate horn at the front. Loaded in kg plates, so not comparable with the GYM 80 lb stack or the Muscleworks — its own number.', toNotes:'Savage standing chest-supported row, black frame. Feet on the angled platform, chest on the pad at the top; the handles ride a carriage up twin guide rods, with a plate horn at the front. Standing and loaded on one carriage, so not comparable with the Cybex Eagle NX stack or the seated Savage supported row with independent arms — its own number.'}
+];
+async function renameEquipmentForward(){
+  var done = await loadArr('equipment-renamed');
+  var changed = false, marked = false;
+  EQUIP_RENAMES.forEach(function(r){
+    if(done.indexOf(r.id) !== -1) return;
+    done.push(r.id); marked = true;
+    var eq = findEquipment(r.from);
+    if(!eq || findEquipment(r.to)) return;
+    eq.name = r.to;
+    if(String(eq.muscles||'').trim().toLowerCase() === r.fromMuscles) eq.muscles = r.toMuscles;
+    if(String(eq.notes||'').trim() === r.fromNotes) eq.notes = r.toNotes;
+    changed = true;
+  });
+  if(changed) await saveArr('equipment-log', equipLog);
+  if(marked) await saveArr('equipment-renamed', done);
+}
+/* A photo taken under the old name follows the machine. Safe to run on every
+   load: it acts only while a photo sits under the old name and none under the
+   new one. */
+async function movePhotosForRenames(){
+  for(var i = 0; i < EQUIP_RENAMES.length; i++){
+    var r = EQUIP_RENAMES[i], from = equipPhotoKey(r.from), to = equipPhotoKey(r.to);
+    var old = exPhotos.filter(function(p){ return p.name === from; })[0];
+    if(!old || exPhotos.some(function(p){ return p.name === to; })) continue;
+    var entry = {id: exerciseSlug(to) || 'ex-'+Date.now(), name: to, dataUrl: old.dataUrl};
+    await persistExercisePhoto(entry);
+    exPhotos.push(entry);
+    await removeExercisePhoto(from);
+  }
+}
 async function seedEquipmentForward(){
   /* Signed in but the account never answered: the list in hand is not the
      real inventory, so leave it for a load that reaches the server. */
@@ -10675,10 +10732,12 @@ async function startApp(){
   foodLog = await loadArr('food-log');
   stepLog = await loadArr('step-log');
   equipLog = await loadArr('equipment-log');
-  try{ await seedEquipmentForward(); }
+  try{ await renameEquipmentForward(); await seedEquipmentForward(); }
   catch(e){ console.error('equipment seed failed', e); }
   dayStatusLog = await loadArr('day-status');
   exPhotos = await loadExercisePhotos();
+  try{ await movePhotosForRenames(); }
+  catch(e){ console.error('photo move failed', e); }
   try{ if(repairAltMachineStamps()) await saveArr('lift-log', liftLog); }
   catch(e){ console.error('machine repair failed', e); }
   try{ await moveLiftHistory(); }

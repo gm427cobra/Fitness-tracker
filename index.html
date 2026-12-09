@@ -1281,7 +1281,7 @@ steps | 8400"></textarea>
    head are widely ignored for the document itself, so instead the running page
    asks the server what the current build is and reloads past the cache when it
    has fallen behind. Bump BUILD on every deploy. */
-var BUILD = '2026-12-09-2';
+var BUILD = '2026-12-09-3';
 
 function applyUpdate(){
   var base = location.origin + location.pathname;
@@ -4725,7 +4725,11 @@ function buildHistoryBlock(v, e, asRow){
   if(!rows.length && !savedToday){
     var none = document.createElement('div');
     none.className = 'ex-hist-none';
-    none.textContent = 'No sessions logged yet — the first one sets the starting point.';
+    var bt = workingTarget(v, today);
+    none.textContent = bt.state === 'borrowed'
+      ? 'First time as this exercise. Starting from your ' + bt.from + ' on this machine (' + bt.fromStr + ', ' +
+        fmtDateShort(bt.fromDate) + '), converted to this rep range: ' + bt.weightStr + '.'
+      : 'No sessions logged yet — the first one sets the starting point.';
     wrap.appendChild(none);
     return wrap;
   }
@@ -4746,6 +4750,10 @@ function buildHistoryBlock(v, e, asRow){
   } else if(t.state === 'capped'){
     verdict.style.color = 'var(--amber)';
     verdict.textContent = 'Machine maxed at ' + (v.cap || e.cap) + ' — nothing left to add.';
+  } else if(t.state === 'borrowed'){
+    verdict.style.color = 'var(--ink-dim)';
+    verdict.textContent = 'Starting from your ' + t.from + ' on this machine (' + t.fromStr + ', ' +
+                          fmtDateShort(t.fromDate) + '), converted to this rep range: ' + t.weightStr + '.';
   } else if(t.below){
     verdict.style.color = 'var(--amber)';
     verdict.textContent = 'Last time was lighter than the target — it stays at ' + t.weightStr + '.';
@@ -4930,6 +4938,37 @@ function nextRung(value, p){
   var n = Math.ceil(((value * 1.025) - 1e-9) / step) * step;
   return n <= value ? value + step : n;
 }
+/* The latest session logged on the same machine under a different exercise,
+   as a starting weight for this one. Converted through an estimated one-rep
+   max (Epley) so a 10–12 number becomes a sensible 6–8 one and back: the
+   start is the weight that leaves about two reps in hand at the top of this
+   range, rounded down to a real plate step. Only ever a starting point — the
+   first session logged here takes over. */
+function siblingStart(e, before, ends){
+  var mach = logMachineOf(e), move = movementOf(e);
+  if(!mach) return null;
+  var rows = liftLog.filter(function(r){
+    return r.movement && r.movement !== move && r.weight > 0 && r.reps > 0 &&
+           sameMachine(r.machine, mach) && (!before || r.date < before);
+  }).sort(function(a,b){ return a.date.localeCompare(b.date); });
+  if(!rows.length) return null;
+  var src = rows[rows.length-1], unit = liftUnitOf(src);
+  var base = parseWeight(e.weight);
+  var p = {prefix:'', value:src.weight, unit:unit,
+           suffix: (base && /\/hand/.test(base.suffix)) ? '/hand' : ''};
+  var w = src.weight;
+  if(ends){
+    /* The source sets stopped short of failure too, so count their reps in
+       hand as well: about two either side. */
+    var e1rm = src.weight * (1 + (src.reps + 2) / 30);
+    var step = loadStep(p);
+    w = Math.floor((e1rm / (1 + (ends.top + 2) / 30)) / step) * step;
+    if(!(w > 0)) w = src.weight;
+  }
+  return {state:'borrowed', weightStr: formatWeight(p, w), aim:null, last:null,
+          from: src.movement, fromStr: formatWeight(p, src.weight) + ' × ' + src.reps,
+          fromDate: src.date};
+}
 function workingTarget(e, before){
   var base = parseWeight(e.weight);
   var out = {state:'none', weightStr:null, aim:null, last:null};
@@ -4941,6 +4980,14 @@ function workingTarget(e, before){
      is one, the log is the number. Returning early on a null plan weight meant
      the seven exercises the plan never costed said "calibrate" forever, however
      many sessions went in against them. */
+  if(!rows.length){
+    /* Nothing logged under this exercise, but the same machine may have weeks
+       of numbers under another one — Friday's Seated Chest Press, picked as the
+       swap for Tuesday's bench press. Start from that, converted to this rep
+       range, rather than asking to calibrate a machine you already know. */
+    var sib = siblingStart(e, before, ends);
+    if(sib) return sib;
+  }
   if(!base && !rows.length) return out;
   if(base){ out.weightStr = e.weight; out.state = 'plan'; }
   if(!rows.length) return out;

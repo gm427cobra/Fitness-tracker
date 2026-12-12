@@ -1281,7 +1281,7 @@ steps | 8400"></textarea>
    head are widely ignored for the document itself, so instead the running page
    asks the server what the current build is and reloads past the cache when it
    has fallen behind. Bump BUILD on every deploy. */
-var BUILD = '2026-12-09-3';
+var BUILD = '2026-12-12-1';
 
 function applyUpdate(){
   var base = location.origin + location.pathname;
@@ -1449,7 +1449,7 @@ var DEFAULT_PLAN = {
            "note": "88kg on the scale with creatine on board, which is nearer 87kg of you without it. If the strength log has held through the cut, that is the whole job done."}
       ]
   },
-  planVersion: '2026-12-08-week-shifted-a-day',
+  planVersion: '2026-12-12-arms-to-saturday',
   /* The first day the new program applies. Anything before it is training that
      already happened and must be taken from the stored plan, not from here. */
   programChangeover: '2026-09-09',
@@ -1586,8 +1586,10 @@ var DEFAULT_PLAN = {
     ['restFull','lowerA2','restFull','upperA2','lowerB','upperB2sRun','restFull'],
     /* 7–13 Dec. Monday missed, so Lower A and Upper A slide to Tuesday and
        Wednesday — the same move the "push the week back a day" button makes,
-       Wednesday's jog kept as an option in the session title. */
-    ['restFull','lowerA2','upperA2+cardioJog','lowerB','upperB2','cardioRun','restFull'],
+       Wednesday's jog kept as an option in the session title. Then arms were
+       not trained by Friday, so Upper B (the arms day) moves to Saturday, the
+       run kept alongside it in the title. Just this week. */
+    ['restFull','lowerA2','upperA2+cardioJog','lowerB','restFull','upperB2+cardioRun','restFull'],
     ['lowerA2','upperA2','cardioJog','lowerB','upperB2s','cardioRun','restFull'],
     /* 21–27 Dec. The week off starts on Boxing Day. */
     ['lowerA2','upperA2','cardioJog','lowerB','upperB2','xmasBreak','xmasBreak'],
@@ -2440,6 +2442,7 @@ var DEFAULT_PLAN = {
   r.label = 'Upper B (single-arm row week) · plus the 5km run if you feel up to it';
   DEFAULT_PLAN.templates.upperB2sRun = r;
   liftWithCardio(DEFAULT_PLAN.templates, 'upperA2', 'cardioJog');
+  liftWithCardio(DEFAULT_PLAN.templates, 'upperB2', 'cardioRun');
 })();
 var PLAN = DEFAULT_PLAN;
 

@@ -1281,7 +1281,7 @@ steps | 8400"></textarea>
    head are widely ignored for the document itself, so instead the running page
    asks the server what the current build is and reloads past the cache when it
    has fallen behind. Bump BUILD on every deploy. */
-var BUILD = '2026-12-12-1';
+var BUILD = '2026-12-12-2';
 
 function applyUpdate(){
   var base = location.origin + location.pathname;
@@ -1449,7 +1449,7 @@ var DEFAULT_PLAN = {
            "note": "88kg on the scale with creatine on board, which is nearer 87kg of you without it. If the strength log has held through the cut, that is the whole job done."}
       ]
   },
-  planVersion: '2026-12-12-arms-to-saturday',
+  planVersion: '2026-12-12-arms-one-off',
   /* The first day the new program applies. Anything before it is training that
      already happened and must be taken from the stored plan, not from here. */
   programChangeover: '2026-09-09',
@@ -1586,10 +1586,10 @@ var DEFAULT_PLAN = {
     ['restFull','lowerA2','restFull','upperA2','lowerB','upperB2sRun','restFull'],
     /* 7–13 Dec. Monday missed, so Lower A and Upper A slide to Tuesday and
        Wednesday — the same move the "push the week back a day" button makes,
-       Wednesday's jog kept as an option in the session title. Then arms were
-       not trained by Friday, so Upper B (the arms day) moves to Saturday, the
-       run kept alongside it in the title. Just this week. */
-    ['restFull','lowerA2','upperA2+cardioJog','lowerB','restFull','upperB2+cardioRun','restFull'],
+       Wednesday's jog kept as an option in the session title. Arms were not
+       trained this week, so Saturday is a one-off arms session (armsOneOff):
+       the week's two curls and two triceps lifts, run kept in the title. */
+    ['restFull','lowerA2','upperA2+cardioJog','lowerB','upperB2','armsOneOff+cardioRun','restFull'],
     ['lowerA2','upperA2','cardioJog','lowerB','upperB2s','cardioRun','restFull'],
     /* 21–27 Dec. The week off starts on Boxing Day. */
     ['lowerA2','upperA2','cardioJog','lowerB','upperB2','xmasBreak','xmasBreak'],
@@ -2442,7 +2442,19 @@ var DEFAULT_PLAN = {
   r.label = 'Upper B (single-arm row week) · plus the 5km run if you feel up to it';
   DEFAULT_PLAN.templates.upperB2sRun = r;
   liftWithCardio(DEFAULT_PLAN.templates, 'upperA2', 'cardioJog');
-  liftWithCardio(DEFAULT_PLAN.templates, 'upperB2', 'cardioRun');
+  /* Sat 12 Dec, a one-off: arms were not trained this week, so the week's
+     biceps and triceps lifts — Tuesday's pushdown and machine curl, Friday's
+     overhead extension and incline curl — make a four-exercise session. Same
+     exercise names, so each carries on from its own numbers. Four exercises,
+     no bonus. The upper prep and stretch stay: a template without them gets
+     them guessed from its label, and "Arms" would be guessed as a lower day. */
+  var A = DEFAULT_PLAN.templates.upperA2.ex, B = DEFAULT_PLAN.templates.upperB2.ex;
+  function pick(list, n){ return JSON.parse(JSON.stringify(list.filter(function(e){ return e.name === n; })[0])); }
+  DEFAULT_PLAN.templates.armsOneOff = {label:'Arms — one-off: biceps & triceps', prep:'prepUpper', cool:'coolUpper',
+    note:'Just this Saturday. The week’s four arm lifts, run as two pairs: pushdown with machine curl, then overhead extension with incline curl — a set of each back to back, then the rest.',
+    ex:[pick(A,'Triceps Pushdown'), pick(A,'Machine Arm Curl'),
+        pick(B,'Overhead Triceps Extension'), pick(B,'Incline DB Curl')]};
+  liftWithCardio(DEFAULT_PLAN.templates, 'armsOneOff', 'cardioRun');
 })();
 var PLAN = DEFAULT_PLAN;
 
